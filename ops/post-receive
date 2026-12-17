@@ -1,0 +1,21 @@
+#!/bin/bash
+set -euo pipefail
+export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+while read -r old new ref; do
+  [[ "$ref" == refs/heads/main && ! "$new" =~ ^0+$ ]] || continue
+  dest="$HOME/watchdesk-runs/$new"
+  mkdir -p "$dest"
+  git archive "$new" | tar -xf - -C "$dest"
+  (
+    unset $(git rev-parse --local-env-vars)
+    cd "$dest"
+    export CI_COMMIT_SHA="$new"
+    if bash ops/pipeline.sh 2>&1 | tee run.log; then
+      echo PASS > result
+    else
+      echo FAIL > result
+      echo "Deployment failed. Review $dest/run.log" >&2
+      exit 1
+    fi
+  )
+done

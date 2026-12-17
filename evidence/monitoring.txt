@@ -1,0 +1,10 @@
+Prometheus Server is Ready.
+Prometheus targets ['up', 'up']
+Grafana 12.1.1 ok
+Watchdesk 4
+Grafana query 11569
+Prometheus Server is Ready.
+Prometheus targets ['up']
+Grafana 12.1.1 ok
+Watchdesk 4
+Grafana query 11307

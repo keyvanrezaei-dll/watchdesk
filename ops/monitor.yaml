@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: observe}
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 10s
+    scrape_configs:
+      - job_name: desk
+        dns_sd_configs:
+          - names: [desk-pods.watchdesk.svc.cluster.local]
+            type: A
+            port: 8080
+            refresh_interval: 15s
+  datasource.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prom
+        type: prometheus
+        access: proxy
+        url: http://127.0.0.1:9090
+        isDefault: true
+  provider.yaml: |
+    apiVersion: 1
+    providers:
+      - name: Watchdesk
+        type: file
+        options:
+          path: /boards
+  desk.json: |
+    {"title": "Watchdesk", "uid": "watchdesk", "schemaVersion": 39, "refresh": "10s", "time": {"from": "now-15m", "to": "now"}, "panels": [{"id": 1, "title": "Requests per second", "type": "timeseries", "datasource": {"uid": "prom", "type": "prometheus"}, "targets": [{"refId": "A", "expr": "sum(rate(desk_requests_total[1m]))"}], "gridPos": {"x": 0, "y": 0, "w": 12, "h": 9}}, {"id": 2, "title": "HTTP 5xx per second", "type": "timeseries", "datasource": {"uid": "prom", "type": "prometheus"}, "targets": [{"refId": "A", "expr": "sum(rate(desk_errors_total[1m]))"}], "gridPos": {"x": 12, "y": 0, "w": 12, "h": 9}}, {"id": 3, "title": "Mean handler time (ms)", "type": "timeseries", "datasource": {"uid": "prom", "type": "prometheus"}, "targets": [{"refId": "A", "expr": "1000 * sum(rate(desk_seconds_total[1m])) / clamp_min(sum(rate(desk_requests_total[1m])), 0.001)"}], "gridPos": {"x": 0, "y": 9, "w": 12, "h": 9}}, {"id": 4, "title": "Healthy scrape targets", "type": "timeseries", "datasource": {"uid": "prom", "type": "prometheus"}, "targets": [{"refId": "A", "expr": "sum(up{job=\"desk\"})"}], "gridPos": {"x": 12, "y": 9, "w": 12, "h": 9}}]}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: observe}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: observe}}
+  template:
+    metadata: {labels: {app: observe}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {fsGroup: 472}
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v3.5.0@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996
+          args: ["--config.file=/cfg/prometheus.yml","--storage.tsdb.path=/prometheus","--storage.tsdb.retention.time=6h","--storage.tsdb.retention.size=300MB"]
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 300m, memory: 384Mi}
+          volumeMounts:
+            - {name: cfg, mountPath: /cfg}
+            - {name: metrics, mountPath: /prometheus}
+        - name: grafana
+          image: grafana/grafana:12.1.1@sha256:a1701c2180249361737a99a01bc770db39381640e4d631825d38ff4535efa47d
+          env:
+            - {name: GF_AUTH_ANONYMOUS_ENABLED, value: "true"}
+            - {name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Viewer}
+            - {name: GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION, value: "true"}
+          readinessProbe:
+            httpGet: {path: /api/health, port: 3000}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 400m, memory: 384Mi}
+          volumeMounts:
+            - {name: cfg, mountPath: /etc/grafana/provisioning/datasources/prom.yaml, subPath: datasource.yaml}
+            - {name: cfg, mountPath: /etc/grafana/provisioning/dashboards/desk.yaml, subPath: provider.yaml}
+            - {name: cfg, mountPath: /boards/desk.json, subPath: desk.json}
+      volumes:
+        - name: cfg
+          configMap: {name: observe}
+        - name: metrics
+          emptyDir: {sizeLimit: 512Mi}

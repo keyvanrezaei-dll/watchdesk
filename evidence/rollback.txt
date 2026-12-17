@@ -1,0 +1,4 @@
+deployment "desk" successfully rolled out
+Error: UPGRADE FAILED: release desk failed, and has been rolled back due to atomic being set: context deadline exceeded
+deployment "desk" successfully rolled out
+Atomic recovery verified from revision 1

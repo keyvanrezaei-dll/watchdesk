@@ -1,0 +1,16 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: make lint test
+      - run: make build
+      - name: Check non-root runtime can read the application
+        run: docker run --rm --network none watchdesk:local python -B -c 'import os, app; assert os.getuid() == 10001; open("index.html").close()'

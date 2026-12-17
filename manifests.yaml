@@ -1,0 +1,110 @@
+---
+# Source: watchdesk/templates/app.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: desk-data
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: {storage: 1Gi}
+---
+# Source: watchdesk/templates/app.yaml
+apiVersion: v1
+kind: Service
+metadata: {name: desk}
+spec:
+  selector: {app: desk}
+  ports: [{port: 80, targetPort: 8080}]
+---
+# Source: watchdesk/templates/app.yaml
+apiVersion: v1
+kind: Service
+metadata: {name: desk-pods}
+spec:
+  clusterIP: None
+  selector: {app: desk}
+  ports: [{name: http, port: 8080}]
+---
+# Source: watchdesk/templates/app.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: desk
+spec:
+  revisionHistoryLimit: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  selector:
+    matchLabels: {app: desk}
+  template:
+    metadata:
+      labels: {app: desk}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: desk
+          image: "watchdesk:local"
+          imagePullPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          env:
+            - {name: VERSION, value: "local" }
+            - {name: DB, value: /data/desk.db}
+          ports: [{containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /ready, port: 8080}
+            periodSeconds: 3
+          livenessProbe:
+            httpGet: {path: /live, port: 8080}
+            periodSeconds: 10
+          resources:
+            requests: {cpu: 100m, memory: 48Mi}
+            limits: {cpu: 350m, memory: 128Mi}
+          volumeMounts: [{name: db, mountPath: /data}]
+      volumes:
+        - name: db
+          persistentVolumeClaim: {claimName: desk-data}
+---
+# Source: watchdesk/templates/app.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: {name: desk}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: desk}
+  minReplicas: 1
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 90
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}
+---
+# Source: watchdesk/templates/app.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: desk}
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: desk.test
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: desk
+                port: {number: 80}

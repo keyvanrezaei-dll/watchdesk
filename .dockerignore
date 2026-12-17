@@ -1,0 +1,10 @@
+*
+!Dockerfile
+!.dockerignore
+!app.py
+!index.html
+!tests/
+tests/*
+
+# Only the two runtime files and unit tests above enter the build.
+!tests/unit.py

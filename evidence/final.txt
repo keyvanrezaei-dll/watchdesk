@@ -1,0 +1,14 @@
+a41f30e626e9664d72c2d15897205dc5023f0a65
+PASS
+NAME       STATUS   ROLES           AGE   VERSION
+minikube   Ready    control-plane   19m   v1.37.0
+NAME                                            READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/desk                            1/1     1            1           7m15s
+deployment.apps/edge-nginx-ingress-controller   1/1     1            1           15m
+deployment.apps/observe                         1/1     1            1           13m
+
+NAME                                       REFERENCE         TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/desk   Deployment/desk   cpu: 2%/70%   1         4         1          7m15s
+ok
+{"version": "a41f30e626e9664d72c2d15897205dc5023f0a65"}
+active
