@@ -1,9 +1,20 @@
+from contextlib import closing
+import secrets, hashlib, hmac
+from http.cookies import SimpleCookie
 import os, sqlite3, json, time, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 DB = os.getenv("DB", "desk.db")
 VERSION = os.getenv("VERSION", "local")
+PASSWORD = os.getenv("WATCHDESK_PASSWORD")
+if PASSWORD is not None and len(PASSWORD) < 12:
+    raise ValueError("WATCHDESK_PASSWORD requires at least 12 characters")
+TTL = 8 * 3600
+
+def digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
 lock = threading.Lock()
 counts = [0, 0, 0.]
 
@@ -11,9 +22,10 @@ def connect():
     return sqlite3.connect(DB, timeout=3)
 
 def init():
-    with connect() as db:
+    with closing(connect()) as db, db:
         db.executescript("""
         PRAGMA journal_mode=WAL;
+        CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, expires INTEGER);
         CREATE TABLE IF NOT EXISTS cases(id INTEGER PRIMARY KEY, title TEXT, severity TEXT, status TEXT);
         CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY, stamp TEXT DEFAULT CURRENT_TIMESTAMP, node TEXT, message TEXT);
         """)
@@ -38,23 +50,68 @@ def change(db, data):
 
 class Handler(BaseHTTPRequestHandler):
     def send(self, code, body, mime="application/json"):
-        raw = (json.dumps(body) if mime=="application/json" else body).encode()
+        raw = (json.dumps(body) if mime=="application/json" else body)
+        if isinstance(raw, str):
+            raw = raw.encode()
         self.send_response(code)
         self.send_header("X-Watchdesk-Replica", os.getenv("HOSTNAME", "local"))
         self.send_header("Content-Type",mime)
         self.send_header("Content-Length",str(len(raw)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Frame-Options", "DENY")
+        if hasattr(self, "cookie"):
+            self.send_header("Set-Cookie", self.cookie)
         self.end_headers()
         self.wfile.write(raw)
 
+    def session(self):
+        jar = SimpleCookie()
+        jar.load(self.headers.get("Cookie", ""))
+        return digest(jar["wd"].value if "wd" in jar else "")
+
+    def authorized(self):
+        if not PASSWORD:
+            return True
+        with closing(connect()) as db, db:
+            return bool(db.execute("SELECT 1 FROM sessions WHERE token=? AND expires>?",
+                                   (self.session(), time.time())).fetchone())
+
+    def access(self, data):
+        if not PASSWORD or not isinstance(data, dict):
+            raise ValueError
+        login = self.path == "/login"
+        token = ""
+        with closing(connect()) as db, db:
+            if login:
+                pw = data.get("password")
+                if not isinstance(pw, str) or not hmac.compare_digest(pw.encode(), PASSWORD.encode()):
+                    return self.send(401, {})
+                token = secrets.token_hex(32)
+                db.execute("INSERT INTO sessions VALUES (?,?)", (digest(token), int(time.time()) + TTL))
+            db.execute("DELETE FROM sessions WHERE token=? OR expires<=?", (self.session(), time.time()))
+        self.cookie = f"wd={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age={TTL if login else 0}"
+        if os.getenv("WATCHDESK_HTTPS") == "1":
+            self.cookie += "; Secure"
+        self.send(200, {})
+
     def route(self):
+        if self.command == "GET":
+            if self.path in ("/banner.png", "/favicon.png"):
+                return self.send(200, (Path("assets/branding") / self.path[1:]).read_bytes(), "image/png")
+            if self.path == "/session":
+                return self.send(200, {"protected": bool(PASSWORD), "active": self.authorized()})
+        if self.path in ("/cases", "/events") and not self.authorized():
+            return self.send(401, {})
         if self.command=="POST":
-            if self.path!="/cases":
+            if self.path not in ("/cases", "/login", "/logout"):
                 return self.send(404,{})
             n=int(self.headers.get("Content-Length",0))
             if not 0<n<=2048 or self.headers.get_content_type()!="application/json":
                 raise ValueError
             data=json.loads(self.rfile.read(n))
-            with connect() as db:
+            if self.path != "/cases":
+                return self.access(data)
+            with closing(connect()) as db, db:
                 result=change(db,data)
             return self.send(200,result)
         if self.path=="/":
@@ -65,7 +122,7 @@ class Handler(BaseHTTPRequestHandler):
             with lock:
                 a,b,c=counts
             return self.send(200,f"desk_requests_total {a}\ndesk_errors_total {b}\ndesk_seconds_total {c}\n","text/plain; version=0.0.4")
-        with connect() as db:
+        with closing(connect()) as db, db:
             db.row_factory=sqlite3.Row
             if self.path=="/ready":
                 db.execute("SELECT id FROM cases LIMIT 1")

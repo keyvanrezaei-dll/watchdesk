@@ -6,5 +6,10 @@
 !tests/
 tests/*
 
-# Only the two runtime files and unit tests above enter the build.
 !tests/unit.py
+!assets/
+assets/*
+!assets/branding/
+assets/branding/*
+!assets/branding/banner.png
+!assets/branding/favicon.png

@@ -1,34 +1,151 @@
-<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Watchdesk · SOC</title>
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WatchDesk · Incident queue</title><link rel="icon" href="/favicon.png">
 <style>
-*{box-sizing:border-box}body{margin:5vw auto;padding:0 5%;max-width:1100px;background:#0a1322;color:#edf5ff;font:16px system-ui}small,h3{color:#74e2cf;letter-spacing:2px}h1{font-size:clamp(32px,5vw,54px);margin:14px 0}form,article{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 0;border-bottom:1px solid #293549}input,b{flex:1;min-width:160px;overflow-wrap:anywhere}input,select,button{background:#152439;color:inherit;padding:12px;border:1px solid #36465d;border-radius:8px;font:inherit}button{background:#74e2cf;color:#092238;font-weight:bold;cursor:pointer}span{color:#ffb481}p{color:#afc0d8;font:14px monospace;overflow-wrap:anywhere}
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{color-scheme:dark;--cyan:#24e8ed;--muted:#a5adc8;--line:#2d304d;--card:#13152c}
+body{margin:0;background:radial-gradient(ellipse at 80% 0,#20194a,transparent 52%),#090b1b;min-height:100vh;color:#f6f6ff;font:14px/1.5 system-ui}
+main,header{width:min(1180px,92%);margin:auto}
+header,.row,article,.brand{display:flex;align-items:center;gap:12px}
+header{height:80px;border-bottom:1px solid var(--line)}
+.brand{font-size:23px;letter-spacing:-1px;margin-right:auto}
+em{color:var(--cyan);font-style:normal}
+small,.mono{font:12px ui-monospace,monospace;color:var(--muted)}
+small{letter-spacing:1.4px;text-transform:uppercase}
+h1,h2,p{margin:0}h1{font-size:clamp(27px,4vw,38px);letter-spacing:-1.6px}h2{font-size:17px}
+p,label{color:var(--muted)}
+input,select,button{background:#0f1126;color:inherit;border:1px solid #393d5d;border-radius:9px;padding:11px 14px;font:inherit;min-width:0}
+button,select{cursor:pointer}button{font-weight:600}button:hover,select:hover{border-color:var(--cyan)}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.primary{background:var(--cyan);color:#021b24;border-color:transparent}
+.primary:hover{background:#8ffaff}
+section,aside,.tile,dialog{background:var(--card);border:1px solid var(--line);border-radius:18px;min-width:0}
+#gate{min-height:100svh;display:grid;place-items:center;padding:24px}
+#login{display:grid;grid-template-columns:1.4fr 1fr;max-width:1060px;overflow:hidden;box-shadow:0 32px 100px #0005}
+.art{display:grid;place-items:center;background:#100d2b;position:relative}
+.art img{width:100%;mask-image:linear-gradient(transparent,black 10% 90%,transparent)}
+form{display:grid;gap:18px;padding:clamp(24px,4vw,50px);align-content:center}
+form input,form select{width:100%;margin-top:6px}
+#login form{min-height:445px}
+[role=alert]{color:#ff9cae} [role=alert]:empty{display:none}
+.title{margin:34px 0 22px;justify-content:space-between}
+#stats,.layout{display:grid;gap:18px;grid-template-columns:repeat(4,1fr);margin-bottom:22px}
+.tile{padding:20px 22px;position:relative;overflow:hidden}
+.tile strong{display:block;font-size:32px;line-height:1.35}
+.tile:after{content:'';position:absolute;right:20px;top:25px;width:10px;height:10px;background:var(--dot);border-radius:100%;box-shadow:0 0 18px var(--dot)}
+.layout{grid-template-columns:2.25fr 1fr}
+.tools,aside .row{padding:20px;justify-content:space-between;flex-wrap:wrap}
+.tools input{width:170px}.tools>*:first-child{margin-right:auto}
+article,.event{border-top:1px solid var(--line);padding:17px 20px}
+article b,.event{overflow-wrap:anywhere}article b{flex:1}
+article select{padding:8px;font-size:13px;width:134px}
+article span{width:78px;font-size:13px;font-weight:600}
+.Critical{color:#ff869b}.High{color:#ffb27c}.Medium{color:#c4a8ff}.Low{color:#58e9c3}
+.event{display:grid;gap:5px;border-left:2px solid #29dce94d}
+.empty{padding:36px 20px;text-align:center}
+dialog{width:min(440px,94%);padding:0;color:inherit}dialog::backdrop{background:#03051acc;backdrop-filter:blur(5px)}
+@media(max-width:950px){.layout{grid-template-columns:1fr}#stats{grid-template-columns:1fr 1fr}#login{grid-template-columns:1fr;max-width:480px}#login form{min-height:0}}
+@media(max-width:650px){#gate{padding:12px}header .mono{display:none}.brand{gap:4px;font-size:19px}header{gap:6px}button{padding:10px}.tile{padding:14px}.tile:after{right:10px;top:20px;width:7px;height:7px}#stats{gap:10px}.title{align-items:start;flex-direction:column}article{display:grid;grid-template-columns:50px 1fr}article select{justify-self:end}.tools h2{width:100%}.tools input,.tools select{width:45%;flex:1;padding:9px}.tools,.event,article{padding:14px}small{font-size:10px}}
 </style>
-<small>WATCHDESK / SOC OPERATIONS</small><h1>Incident queue</h1>
-<form><input required maxlength="120" placeholder="Incident title" aria-label="Incident title"><select aria-label="Severity"><option>Low<option selected>Medium<option>High<option>Critical</select><button>+ Open incident</button></form>
-<p role="alert"></p><section></section><h3>ACTIVITY · UTC</h3><footer></footer>
+<div id="gate"><section id="login">
+<div class="art"><img src="/banner.png" alt="WatchDesk"></div>
+<form id="access"><img width="52" src="/favicon.png" alt="">
+<div><small>Security operations</small><h1 id="welcome">Workspace access</h1><p id="hint">Connecting to WatchDesk…</p></div>
+<label id="pass" hidden>Workspace password<input id="pw" autocomplete="current-password" type="password" maxlength="400"></label>
+<p id="error" role="alert"></p><button class="primary" disabled id="enter">Continue →</button></form>
+</section></div>
+<div id="desk" hidden>
+<header><b class="brand"><img src="/favicon.png" alt="" width="42"><span>Watch<em>Desk</em></span></b><span class="mono" id="updated"></span><button id="refresh">Refresh</button><button id="exit">Sign out</button></header>
+<main>
+<div class="title row"><div><small><em>SOC / Operations</em></small><h1>Incident queue</h1><p id="summary"></p></div><button class="primary" id="add">＋ Open incident</button></div>
+<p role="alert" id="problem"></p><div id="stats"></div>
+<div class="layout">
+<section><div class="tools row"><h2>Incidents</h2><input type="search" id="find" aria-label="Search incidents" placeholder="Search title or ID"><select id="filter" aria-label="Filter by status"><option value="">All statuses</option><option>Open</option><option>Investigating</option><option>Resolved</option></select></div><div id="cases"></div></section>
+<aside><div class="row"><h2>Recent activity</h2><small>UTC</small></div><div id="events"></div></aside></div></main></div>
+<dialog><form id="create"><h2>Open incident</h2>
+<label>Incident title<input id="name" required maxlength="120" pattern=".*\S.*" autofocus></label>
+<label>Severity<select id="severity"><option>Low</option><option selected>Medium</option><option>High</option><option>Critical</option></select></label>
+<p role="alert" id="failed"></p><div class="row"><button type="button" id="cancel">Cancel</button><button class="primary">Open incident</button></div></form></dialog>
 <script>
-const $=s=>document.querySelector(s), el=(tag,t)=>Object.assign(document.createElement(tag),{textContent:t})
-async function request(path,data){
+const $=q=>document.querySelector(q), el=(tag,t,cls='')=>Object.assign(document.createElement(tag),{textContent:t,className:cls})
+let rows=[],secure=false
+async function api(path,data){
  const r=await fetch('/'+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})
- if(!r.ok)throw Error('Request failed ('+r.status+'). Check input and retry.')
+ if(r.status===401 && path!=='login'){location.reload();throw Error('Session expired')}
+ if(!r.ok)throw Error(r.status===401?'Incorrect workspace password.':'Request failed ('+r.status+'). Please retry.')
  return r.json()
 }
+async function start(){
+ const info=await api('session')
+ secure=info.protected
+ if(secure && info.active)return show()
+ $('#welcome').textContent=secure?'Sign in':'Local workspace'
+ $('#hint').textContent=secure?'Access your incident queue and activity log.':'Lab mode · Anyone with access can view and edit incidents.'
+ $('#pass').hidden=!secure
+ $('#pw').required=secure
+ $('#enter').disabled=false
+ $('#enter').textContent=secure?'Sign in →':'Open workspace →'
+ $('#exit').textContent=secure?'Sign out':'Leave'
+}
+function show(){
+ $('#gate').hidden=true;$('#desk').hidden=false
+ refresh()
+}
+$('#access').onsubmit=async e=>{
+ e.preventDefault()
+ try{if(secure)await api('login',{password:$('#pw').value});$('#pw').value='';show()}
+ catch(err){$('#error').textContent=err.message}
+}
+$('#exit').onclick=async()=>{
+ try{if(secure)await api('logout',{});location.reload()}
+ catch(err){$('#problem').textContent=err.message}
+}
+function render(){
+ const term=$('#find').value.trim().toLowerCase(),filter=$('#filter').value
+ const list=rows.filter(r=>(!filter||r.status===filter)&&('#'+r.id+' '+r.title).toLowerCase().includes(term))
+ $('#cases').replaceChildren(...list.map(r=>{
+  const a=el('article',''),s=el('select','')
+  for(const v of ['Open','Investigating','Resolved'])s.add(new Option(v,v,false,v===r.status))
+  s.setAttribute('aria-label','Status '+r.id)
+  s.onchange=async()=>{s.disabled=true;await save({id:r.id,status:s.value});render()}
+  a.append(el('small','#'+r.id),el('b',r.title),el('span',r.severity,r.severity),s)
+  return a
+ }))
+ if(!list.length)$('#cases').append(el('p',rows.length?'No incidents match your filters.':'No incidents yet. Open an incident to begin.','empty'))
+}
 async function refresh(){
- const rows=await request('cases'),events=await request('events')
- $('section').replaceChildren(...rows.map(r=>{
- let a=el('article',''),s=el('select','')
- for(let v of ['Open','Investigating','Resolved'])s.add(new Option(v,v,false,v===r.status))
- s.setAttribute('aria-label','Status '+r.id)
- s.onchange=()=>save({id:r.id,status:s.value})
- a.append(el('small','#'+r.id),el('b',r.title),el('span',r.severity),s)
- return a
- }),...(!rows.length?[el('p','No incidents yet. Open one above.')]:[]))
- $('footer').replaceChildren(...events.slice(0,12).map(e=>el('p',e.stamp+'   '+e.message+' · '+e.node)))
+ try{
+  const [cases,events]=await Promise.all([api('cases'),api('events')])
+  rows=cases;render()
+  $('#summary').textContent='Latest incidents · Up to 100'
+  $('#stats').replaceChildren(...['Open','Investigating','Resolved','Critical active'].map((v,i)=>{
+   const tile=el('div','','tile')
+   tile.style.setProperty('--dot',['#24e8ed','#b78aff','#58e9c3','#ff869b'][i])
+   tile.append(el('p',v),el('strong',rows.filter(r=>i===3?r.severity==='Critical'&&r.status!=='Resolved':r.status===v).length))
+   return tile
+  }))
+  $('#events').replaceChildren(...events.slice(0,12).map(e=>{
+   const a=el('div','','event');a.append(el('b',e.message),el('div',e.stamp+' · '+e.node,'mono'));return a
+  }))
+  if(!events.length)$('#events').append(el('p','No activity yet.','empty'))
+  $('#updated').textContent='Updated '+new Date().toISOString().slice(11,19)+' UTC'
+  $('#problem').textContent=''
+ }catch(err){$('#problem').textContent=err.message}
 }
 async function save(data){
- try{$('p').textContent='';await request('cases',data);if(data.title)$('form').reset();await refresh()}
- catch(e){$('p').textContent=e.message}
+ try{
+  await api('cases',data)
+  if(data.title){$('dialog').close();$('#create').reset();$('#find').value=$('#filter').value=''}
+  await refresh()
+ }catch(err){$(data.title?'#failed':'#problem').textContent=err.message}
 }
-$('form').onsubmit=e=>{e.preventDefault();save({title:$('input').value,severity:$('select').value})}
-refresh().catch(e=>$('p').textContent=e.message)
-</script>
+$('#create').onsubmit=async e=>{
+ e.preventDefault();const b=$('#create .primary');b.disabled=true
+ await save({title:$('#name').value,severity:$('#severity').value});b.disabled=false
+}
+$('#add').onclick=()=>{$('#failed').textContent='';$('dialog').showModal()}
+$('#cancel').onclick=()=>$('dialog').close()
+$('#find').oninput=$('#filter').onchange=render
+$('#refresh').onclick=refresh
+start().catch(e=>$('#error').textContent=e.message)
+</script></html>

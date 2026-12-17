@@ -1,6 +1,6 @@
 # Security policy
 
-Use synthetic incidents only. This lab has no application authentication or TLS termination. Grafana allows anonymous viewing. Keep both on loopback. A Docker-capable runner can control the host. Only trusted maintainers may update delivery hooks, workflow code or protected branches.
+Use synthetic incidents only. This lab defaults to open access without TLS. Optional shared-password login protects cases and events only. There is no rate limiting, individual identity, or TLS termination. Grafana allows anonymous viewing. Keep both on loopback. A Docker-capable runner can control the host. Only trusted maintainers may update delivery hooks, workflow code or protected branches.
 
 Report suspected exposures directly to the repository owner through a private channel. Use GitHub private reporting if enabled. Do not post exploit details, tokens, addresses or screenshots containing incident data in issues. Include affected versions, observed impact and minimal sanitized reproduction steps. Revoke exposed credentials before cleaning history.
 

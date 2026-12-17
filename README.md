@@ -1,8 +1,6 @@
-<p align="center"><img src="assets/branding/mark.svg" width="54" alt="Watchdesk pulse mark"></p>
+![WatchDesk](assets/branding/banner.png)
 
-![Watchdesk — incident tracking on Kubernetes](assets/branding/hero.svg)
-
-# Watchdesk
+# WatchDesk
 
 A small SOC incident queue for testing what happens when a Kubernetes release fails while operators still need access to cases.
 
@@ -23,12 +21,12 @@ These are [recorded lab observations](evidence/), not a live service guarantee. 
 
 ## An incident from open to resolved
 
-![Recorded UI workflow with two synthetic incidents](assets/demos/incident.gif)
+[Previous UI recording with two synthetic incidents](assets/demos/incident.gif)
 
 An analyst opens a case, changes its status and checks the event trail. The Python handler records the status and event in one SQLite transaction. The queue is deliberately small so deployment failures are easy to reproduce.
 
 <details>
-<summary>Open the screenshot gallery</summary>
+<summary>Earlier interface and cluster screenshots</summary>
 
 [Queue](assets/screenshots/queue.png) · [Investigation](assets/screenshots/Investigating.png) · [Resolution](assets/screenshots/Resolved.png)
 
@@ -64,7 +62,19 @@ For a local UI with synthetic data, bind only to loopback. This creates a local 
 HOSTNAME=lab-node python3 -c 'import app; app.init(); app.ThreadingHTTPServer(("127.0.0.1",8080),app.Handler).serve_forever()'
 ```
 
-Open http://127.0.0.1:8080. The app has no authentication. Keep it off shared networks.
+Open http://127.0.0.1:8080 and choose **Open workspace**. The default lab permits reads and writes without a password. Keep it on loopback. The dashboard counts the latest 100 incidents, with search and status filters for that window.
+
+### Password-protected local workspace
+
+For a shared lab password, stop the previous process and run this command from the repository root. Enter a unique password of at least 12 characters at the hidden prompt. Use a separate database from any open lab instance.
+
+```bash
+DB=private.db python3 -c 'import os,getpass; os.environ["WATCHDESK_PASSWORD"]=getpass.getpass("Workspace password: "); import app; app.init(); app.ThreadingHTTPServer(("127.0.0.1",8080),app.Handler).serve_forever()'
+```
+
+Sign in at the same URL. This mode protects the cases and events APIs. Health and metrics remain open. Sessions expire after eight hours. Sign out to revoke the current session. Password changes alone do not invalidate existing sessions. Use HTTPS and set `WATCHDESK_HTTPS=1` for Secure cookies behind a TLS proxy. This is a local lab only. Existing Minikube tests expect open mode.
+
+[Logo](assets/branding/logo.png) · [Social card](assets/branding/social.png) · [Favicon](assets/branding/favicon.png)
 
 <details>
 <summary>Deploy to a dedicated Minikube lab</summary>
